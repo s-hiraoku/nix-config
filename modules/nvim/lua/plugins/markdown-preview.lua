@@ -1,6 +1,6 @@
 -- Markdown プレビュー（ブラウザでライブ表示・スクロール同期）
 -- 既存の render-markdown.nvim は nvim 内レンダリング、こちらはブラウザ表示で用途が異なる。
--- プレビューサーバは Node.js を利用する（このマシンでは volta の node v24 が PATH 上にある）。
+-- プレビューサーバは Node.js を利用する（mise のグローバルの node が PATH 上にある）。
 return {
   "iamcco/markdown-preview.nvim",
   cmd = { "MarkdownPreviewToggle", "MarkdownPreview", "MarkdownPreviewStop" },
