@@ -4,11 +4,11 @@ Node を含むランタイムは mise で管理する。以前は Node を Volta
 
 | 管理対象 | 定義場所 |
 |---|---|
-| Node 本体、yarn、グローバル CLI(pnpm, codex, gemini, playwright-cli, clasp 等)、ruby / erlang / elixir | `modules/common.nix` の `programs.mise`(本体 + zsh 統合)+ `~/.config/mise/config.toml`(Nix 管理外) |
+| Node 本体、グローバル CLI(pnpm, codex, gemini, playwright-cli, clasp 等)、ruby / erlang / elixir | `modules/common.nix` の `programs.mise`(本体 + zsh 統合)+ `~/.config/mise/config.toml`(Nix 管理外) |
 
 mise は `programs.mise.enableZshIntegration` で有効化している(以前は zshrc.sh に `eval "$(mise activate zsh)"` を手書きしていた)。`~/.config/mise/config.toml` のグローバル設定が既定になり、プロジェクトに `mise.toml` / `.mise.toml` があれば precmd フックでその版を PATH の先頭に差し込む。
 
-グローバル CLI は npm バックエンドで入れる。
+グローバル CLI は npm バックエンドで入れる。パッケージマネージャはグローバルでは pnpm だけを入れ、yarn は repo の `mise.toml` で指定されたときだけ使う。
 
 ```sh
 mise use -g npm:@google/clasp@3.4.1   # 追加
@@ -71,7 +71,7 @@ _.source = "./evil.sh"
 3. グローバル CLI を mise 側で入れ直す。版は volta list に合わせる。
 
    ```sh
-   mise use -g yarn@1.22.22 npm:pnpm@9.12.2 npm:@openai/codex npm:@playwright/cli ...
+   mise use -g npm:pnpm@9.12.2 npm:@openai/codex npm:@playwright/cli ...
    ```
 
 4. Volta で版を固定していた repo に `mise.toml` を置く(上記)。
