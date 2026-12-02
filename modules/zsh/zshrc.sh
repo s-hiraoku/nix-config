@@ -60,16 +60,6 @@ if [[ -d "$HOME/.bun" ]]; then
   [[ -s "$HOME/.bun/_bun" ]] && source "$HOME/.bun/_bun"
 fi
 
-# Volta — ランタイム管理の役割分担:
-#   Volta: Node 本体 + npm/pnpm + グローバル CLI (copilot, playwright-cli 等)
-#   mise : ruby / erlang / elixir
-# Node を mise へ一本化する場合は docs/runtime-managers.md の手順で移行し、
-# このブロックを削除する。
-if [[ -d "$HOME/.volta/bin" ]]; then
-  export VOLTA_HOME="$HOME/.volta"
-  _path_prepend "$VOLTA_HOME/bin"
-fi
-
 unfunction _path_prepend _path_append
 
 # ghq-fzf
