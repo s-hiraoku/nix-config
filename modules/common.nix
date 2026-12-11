@@ -7,6 +7,7 @@
     ./zsh.nix
     ./neovim.nix
     ./ghostty.nix
+    ./rex.nix
   ];
 
   home.username = "hiraoku.shinichi";
