@@ -185,8 +185,7 @@ _terminal_context_title() {
 }
 
 _update_terminal_context_title() {
-  # Rex はフォーカス中のペインのタイトルをタブ名に出すので、Rex 内 (REX_BLOCK あり) でも発行する。
-  [[ -z "$GHOSTTY_RESOURCES_DIR" && -z "$REX_BLOCK" ]] && return
+  [[ -z "$GHOSTTY_RESOURCES_DIR" ]] && return
   # herdr 内では発行しない。GHOSTTY_RESOURCES_DIR は Ghostty から起動した
   # herdr のペインにも継承されるが、タブタイトルは herdr が管理するうえ、
   # 未終端 OSC が herdr の VT パーサに後続出力を食わせてプロンプトが
