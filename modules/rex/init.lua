@@ -39,29 +39,61 @@ end
 local REX_CLI = os.getenv("HOME")
   .. "/Library/Application Support/com.superlogical.rex/RexServer/Versions/Current/Rex Server.app/Contents/MacOS/rex"
 
+-- ghq の repo を選ばせて、フルパスを返す。キャンセルなら nil。
+-- 選択画面は幅を変えられないので、フルパスではなく owner/repo を見出しにし、ホストは補足に回す。
+local function pick_repo(title)
+  local list = sh("ghq", "list", "--full-path")
+  if not list or not list.ok then
+    error("ghq list に失敗しました: " .. (list and list.stderr or "ghq を実行できません"))
+  end
+  local root = sh("ghq", "root").stdout:gsub("%s+$", "") .. "/"
+  local repos = {}
+  for path in list.stdout:gmatch("[^\n]+") do
+    local rel = path:sub(1, #root) == root and path:sub(#root + 1) or path
+    local host, rest = rel:match("^([^/]+)/(.+)$")
+    repos[#repos + 1] = { id = path, title = rest or rel, subtitle = host }
+  end
+  if #repos == 0 then error("ghq のリポジトリが見つかりません") end
+
+  local picked = rex.ui.pick{ title = title, placeholder = "owner/repo で検索", items = repos }
+  local repo = type(picked) == "table" and picked.id or picked
+  if not repo or repo == "" then return nil end
+  return repo
+end
+
+-- サイドバーで「repo 名の見出しの下にタブ (worktree) がぶら下がる」形にするため、
+-- repo 名のセッションを探し (無ければ作り)、その中に dir を開くタブを label で作って画面に出す。
+-- タブのラベルはペインのタイトルより優先して表示される。
+local function open_in_repo_session(repo_name, label, dir)
+  local sid
+  for _, s in ipairs(rex.call("session.list", {}).sessions or {}) do
+    if s.label == repo_name then sid = s.session_id break end
+  end
+
+  local res
+  if sid then
+    res = rex.exec{ REX_CLI, "window", "new", label, "-s", sid, "-c", dir, "--json" }
+  else
+    res = rex.exec{ REX_CLI, "new", repo_name, "--window", label, "-c", dir, "--json" }
+  end
+  if not res or not res.ok then
+    error("タブを開けませんでした: " .. (res and res.stderr or "rex を実行できません"))
+  end
+
+  local out = rex.json.decode(res.stdout)
+  sid = sid or out.session_id
+  local wid = out.window_id or (out.initial_windows and out.initial_windows[1] and out.initial_windows[1].window_id)
+  rex.client.queue("session.select", { session_id = sid, window_id = wid })
+end
+
 -- Herdr の open-dir/worktree.sh (prefix+shift+w) の代わり。
--- ghq の repo を選び、ブランチ名を決めて git worktree を作り、そのディレクトリで新しいタブを開く。
+-- repo を選び、ブランチ名を決めて git worktree を作り、repo 名のセッションにタブとして開く。
 rex.action{
   name  = "worktree_new",
   title = "New Worktree Tab…",
   run   = function(ctx, args)
-    local list = sh("ghq", "list", "--full-path")
-    if not list or not list.ok then
-      error("ghq list に失敗しました: " .. (list and list.stderr or "ghq を実行できません"))
-    end
-    -- 選択画面は幅を変えられないので、フルパスではなく owner/repo を見出しにし、ホストは補足に回す
-    local root = sh("ghq", "root").stdout:gsub("%s+$", "") .. "/"
-    local repos = {}
-    for path in list.stdout:gmatch("[^\n]+") do
-      local rel = path:sub(1, #root) == root and path:sub(#root + 1) or path
-      local host, rest = rel:match("^([^/]+)/(.+)$")
-      repos[#repos + 1] = { id = path, title = rest or rel, subtitle = host }
-    end
-    if #repos == 0 then error("ghq のリポジトリが見つかりません") end
-
-    local picked = rex.ui.pick{ title = "worktree を作る repo", placeholder = "owner/repo で検索", items = repos }
-    local repo = type(picked) == "table" and picked.id or picked
-    if not repo or repo == "" then return end
+    local repo = pick_repo("worktree を作る repo")
+    if not repo then return end
 
     local branch = rex.ui.input{
       title = "ブランチ名",
@@ -69,17 +101,33 @@ rex.action{
     }
     if not branch or branch == "" then return end
 
+    local name = repo:match("([^/]+)$")
     local leaf = branch:gsub("/", "-")
-    local dir = os.getenv("HOME") .. "/.rex/worktrees/" .. repo:match("([^/]+)$") .. "/" .. leaf
+    local dir = os.getenv("HOME") .. "/.rex/worktrees/" .. name .. "/" .. leaf
     local add = sh("git", "-C", repo, "worktree", "add", "-b", branch, dir)
     if not add or not add.ok then
       error("git worktree add に失敗しました: " .. (add and add.stderr or "git を実行できません"))
     end
 
-    rex.exec{ REX_CLI, "window", "new", leaf, "-s", ctx.session_id, "-c", dir }
+    open_in_repo_session(name, branch, dir)
   end,
 }
 rex.bind("ctrl+a>shift+w", "worktree_new")
+
+-- Herdr の open-dir.sh (prefix+shift+o) の代わり。
+-- repo を選び、repo 名のセッションに、元のチェックアウトを今のブランチ名のタブとして開く。
+rex.action{
+  name  = "repo_open",
+  title = "Open Repo…",
+  run   = function(ctx, args)
+    local repo = pick_repo("開く repo")
+    if not repo then return end
+    local b = sh("git", "-C", repo, "branch", "--show-current")
+    local branch = b and b.ok and b.stdout:gsub("%s+$", "") or ""
+    open_in_repo_session(repo:match("([^/]+)$"), branch ~= "" and branch or "main", repo)
+  end,
+}
+rex.bind("ctrl+a>shift+o", "repo_open")
 
 rex.mode("resize", { exclusive = true })
 rex.bind("resize/enter", "client.mode.exit")
